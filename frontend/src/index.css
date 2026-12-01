@@ -1,0 +1,135 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #060818;
+    color: #e2e8f0;
+  }
+
+  html.light body {
+    background-color: #f3f5fc;
+    color: #0f172a;
+  }
+}
+
+/* Cosmic Midnight Glass Surface */
+.ios-card {
+  background: linear-gradient(145deg, rgba(16, 20, 48, 0.88), rgba(11, 14, 35, 0.94));
+  border: 1px solid rgba(118, 108, 255, 0.22);
+  box-shadow: 0 12px 32px -12px rgba(4, 6, 22, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(14px);
+}
+
+html.light .ios-card {
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(99, 102, 241, 0.18);
+  box-shadow: 0 10px 26px -12px rgba(30, 41, 59, 0.12);
+}
+
+html.light aside,
+html.light header {
+  background-color: rgba(255, 255, 255, 0.92) !important;
+  border-color: rgba(99, 102, 241, 0.16) !important;
+}
+
+html.light .bg-\[\#060818\] {
+  background-color: #f3f5fc !important;
+}
+
+html.light .bg-\[\#0b0e26\],
+html.light .bg-\[\#0a0d23\],
+html.light .bg-\[\#0a0d24\],
+html.light .bg-\[\#090c22\],
+html.light .bg-\[\#090c20\],
+html.light .bg-\[\#0d112b\],
+html.light .bg-\[\#0c1028\],
+html.light .bg-\[\#0e122d\],
+html.light .bg-\[\#101432\],
+html.light .bg-\[\#121636\],
+html.light .bg-\[\#131738\],
+html.light .bg-\[\#14193d\] {
+  background-color: #f1f5ff !important;
+  color: #0f172a !important;
+}
+
+html.light .text-white {
+  color: #0f172a !important;
+}
+
+html.light .ios-btn-primary,
+html.light .ios-sidebar-active,
+html.light .bg-violet-600 {
+  color: #ffffff !important;
+}
+
+html.light .ios-btn-primary *,
+html.light .ios-sidebar-active * {
+  color: #ffffff !important;
+}
+
+html.light .text-slate-200,
+html.light .text-slate-300 {
+  color: #334155 !important;
+}
+
+html.light .text-slate-400 {
+  color: #64748b !important;
+}
+
+.ios-hero-gradient {
+  background:
+    radial-gradient(circle at 82% 35%, rgba(99, 102, 241, 0.36) 0%, rgba(139, 92, 246, 0.14) 36%, transparent 65%),
+    radial-gradient(circle at 20% 80%, rgba(56, 189, 248, 0.14) 0%, transparent 50%),
+    linear-gradient(135deg, rgba(22, 26, 66, 0.95) 0%, rgba(13, 16, 42, 0.98) 100%);
+  border: 1px solid rgba(139, 92, 246, 0.28);
+}
+
+html.light .ios-hero-gradient {
+  background:
+    radial-gradient(circle at 82% 35%, rgba(99, 102, 241, 0.18) 0%, rgba(139, 92, 246, 0.08) 40%, transparent 70%),
+    linear-gradient(135deg, #eef2ff 0%, #f8fafc 100%);
+  border: 1px solid rgba(99, 102, 241, 0.25);
+}
+
+.ios-btn-primary {
+  background: linear-gradient(135deg, #6366f1 0%, #7c3aed 100%);
+  box-shadow: 0 6px 20px -4px rgba(109, 40, 217, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transition: all 0.18s ease;
+}
+
+.ios-btn-primary:hover {
+  background: linear-gradient(135deg, #7477ff 0%, #8b5cf6 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 26px -4px rgba(124, 58, 237, 0.78);
+}
+
+.ios-btn-primary:active {
+  transform: translateY(0);
+}
+
+.ios-sidebar-active {
+  background: linear-gradient(90deg, #5b5ef7 0%, #7c3aed 100%);
+  box-shadow: 0 6px 18px -4px rgba(99, 102, 241, 0.65);
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(139, 92, 246, 0.28);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(139, 92, 246, 0.5);
+}
