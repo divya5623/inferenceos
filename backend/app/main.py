@@ -27,8 +27,11 @@ from .schemas import (
     BenchmarkRequest,
     CacheSettingsUpdate,
     ChatCompletionRequest,
+    CommandApprovalUpdate,
+    CostStrategyUpdate,
     EvaluationRequest,
     GlobalRateLimitsUpdate,
+    IntelligentRuleCreate,
     ModelCreate,
     ModelUpdate,
     PromptCreate,
@@ -39,10 +42,13 @@ from .schemas import (
     RateLimitRuleUpdate,
     RoutingPolicyCreate,
     RoutingPolicyUpdate,
+    SemanticCacheUpdate,
     SettingsUpdate,
     SupportTicketCreate,
     TeamInviteRequest,
     TeamRoleUpdate,
+    WorkflowCreate,
+    WorkflowUpdate,
 )
 
 
@@ -1032,3 +1038,298 @@ def submit_support_ticket(payload: SupportTicketCreate):
     with get_db() as conn:
         _log_audit(conn, "Support Ticket", payload.email, f"/support/{tid}", "Success")
     return {"ticket_id": tid, "status": "received", "message": f"Ticket {tid} created. Our engineering team will respond shortly."}
+
+
+# ─── Workflow Automation (Panel 28) ───────────────────────────────────────────
+@app.get("/v1/workflows")
+def list_workflows():
+    with get_db() as conn:
+        rows = conn.execute("SELECT * FROM workflows").fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            d["auto_retry"] = bool(d["auto_retry"])
+            d["fallback_enabled"] = bool(d["fallback_enabled"])
+            d["cache_results"] = bool(d["cache_results"])
+            out.append(d)
+        return out
+
+
+@app.post("/v1/workflows")
+def create_workflow(payload: WorkflowCreate):
+    wid = f"wf-{uuid.uuid4().hex[:6]}"
+    with get_db() as conn:
+        conn.execute(
+            "INSERT INTO workflows VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (wid, payload.name, payload.description, "Active", 1, 1, 1, "Just now", 99.5, payload.category),
+        )
+        _log_audit(conn, "Create Workflow", "divya.shettar", f"/workflows/{wid}", "Success")
+    return {"id": wid, **payload.model_dump(), "status": "Active", "auto_retry": True, "fallback_enabled": True, "cache_results": True, "last_run": "Just now", "success_rate": 99.5}
+
+
+@app.put("/v1/workflows/{workflow_id}")
+def update_workflow(workflow_id: str, payload: WorkflowUpdate):
+    with get_db() as conn:
+        row = conn.execute("SELECT * FROM workflows WHERE id = ?", (workflow_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Workflow not found")
+        cur = dict(row)
+        conn.execute(
+            "UPDATE workflows SET auto_retry=?, fallback_enabled=?, cache_results=? WHERE id=?",
+            (
+                (1 if payload.auto_retry else 0) if payload.auto_retry is not None else cur["auto_retry"],
+                (1 if payload.fallback_enabled else 0) if payload.fallback_enabled is not None else cur["fallback_enabled"],
+                (1 if payload.cache_results else 0) if payload.cache_results is not None else cur["cache_results"],
+                workflow_id,
+            ),
+        )
+    return {"ok": True}
+
+
+@app.post("/v1/workflows/{workflow_id}/run")
+def run_workflow(workflow_id: str):
+    with get_db() as conn:
+        conn.execute("UPDATE workflows SET last_run = 'Just now' WHERE id = ?", (workflow_id,))
+        _log_obs(conn, "INFO", f"Executed workflow {workflow_id} across GPT-4o / Claude 3.5 / Gemini 1.5", 412, 0.0024, "WorkflowEngine")
+    return {"ok": True, "latency_ms": 412}
+
+
+# ─── Request Tracing (Panel 29) ───────────────────────────────────────────────
+@app.get("/v1/tracing")
+def list_traces(q: str = Query("")):
+    with get_db() as conn:
+        rows = conn.execute("SELECT * FROM request_traces").fetchall()
+        traces = []
+        for r in rows:
+            d = dict(r)
+            d["steps"] = json.loads(d.pop("steps_json"))
+            if q and q.lower() not in d["request_id"].lower() and q.lower() not in d["model"].lower():
+                continue
+            traces.append(d)
+        trend = [
+            {"time": "11:35", "latency": 410},
+            {"time": "11:40", "latency": 678},
+            {"time": "11:45", "latency": 1240},
+            {"time": "11:50", "latency": 820},
+            {"time": "11:55", "latency": 740},
+            {"time": "11:59", "latency": 856},
+        ]
+        return {"traces": traces, "latency_trend": trend}
+
+
+# ─── Intelligent Routing Rules (Panel 30) ─────────────────────────────────────
+@app.get("/v1/routing/intelligent-rules")
+def list_intelligent_rules():
+    with get_db() as conn:
+        rows = conn.execute("SELECT * FROM intelligent_rules").fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            d["conditions"] = json.loads(d.pop("conditions_json"))
+            out.append(d)
+        return out
+
+
+@app.post("/v1/routing/intelligent-rules")
+def create_intelligent_rule(payload: IntelligentRuleCreate):
+    rid = f"ir-{uuid.uuid4().hex[:6]}"
+    with get_db() as conn:
+        conn.execute(
+            "INSERT INTO intelligent_rules VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                rid,
+                payload.name,
+                "Active",
+                payload.description,
+                "Active",
+                json.dumps(payload.conditions),
+                payload.prefer_models,
+                payload.fallback_model,
+                "Estimated ~25% cost/latency optimization based on active workload profile.",
+            ),
+        )
+        _log_audit(conn, "Create Routing Rule", "divya.shettar", f"/routing/rules/{rid}", "Success")
+    return {"id": rid, "ok": True}
+
+
+# ─── Semantic Cache (Panel 31) ────────────────────────────────────────────────
+@app.get("/v1/semantic-cache")
+def get_semantic_cache():
+    with get_db() as conn:
+        cfg = dict(conn.execute("SELECT * FROM semantic_cache_config WHERE id = 1").fetchone())
+        cfg["enabled"] = bool(cfg["enabled"])
+        cfg["auto_invalidation"] = bool(cfg["auto_invalidation"])
+        return {
+            "config": cfg,
+            "insights_chart": [
+                {"time": "11:30", "hits": 58, "misses": 42},
+                {"time": "11:40", "hits": 71, "misses": 29},
+                {"time": "12:00", "hits": 68, "misses": 32},
+                {"time": "2:00", "hits": 76, "misses": 24},
+                {"time": "4:00", "hits": 89, "misses": 11},
+                {"time": "6:00", "hits": 92.5, "misses": 7.5},
+            ],
+        }
+
+
+@app.put("/v1/semantic-cache")
+def update_semantic_cache(payload: SemanticCacheUpdate):
+    with get_db() as conn:
+        cur = dict(conn.execute("SELECT * FROM semantic_cache_config WHERE id = 1").fetchone())
+        conn.execute(
+            "UPDATE semantic_cache_config SET enabled=?, auto_invalidation=?, ttl_hours=? WHERE id=1",
+            (
+                (1 if payload.enabled else 0) if payload.enabled is not None else cur["enabled"],
+                (1 if payload.auto_invalidation else 0) if payload.auto_invalidation is not None else cur["auto_invalidation"],
+                payload.ttl_hours if payload.ttl_hours is not None else cur["ttl_hours"],
+            ),
+        )
+        _log_audit(conn, "Update Semantic Cache", "admin", "/semantic-cache", "Success")
+    return {"ok": True}
+
+
+# ─── Cost Optimization (Panel 32) ─────────────────────────────────────────────
+@app.get("/v1/cost-optimization")
+def get_cost_optimization(period: str = Query("Last 30 Days")):
+    with get_db() as conn:
+        s = dict(conn.execute("SELECT * FROM cost_optimization_config WHERE id = 1").fetchone())
+        return {
+            "period": period,
+            "kpis": {
+                "total_cost": "$892.40" if period == "Last 30 Days" else "$2,410.80",
+                "total_cost_delta": "15.7%",
+                "savings": "$243.20" if period == "Last 30 Days" else "$718.50",
+                "savings_delta": "22.5%",
+                "cost_efficiency": "72.3%",
+                "avg_latency": "1.2s",
+            },
+            "strategies": {
+                "use_cheaper_models": bool(s["use_cheaper_models"]),
+                "enable_intelligent_caching": bool(s["enable_intelligent_caching"]),
+                "optimize_routing_rules": bool(s["optimize_routing_rules"]),
+                "set_usage_limits": bool(s["set_usage_limits"]),
+            },
+            "cost_trend": [
+                {"date": "Nov 1", "cost": 1280, "savings": 310},
+                {"date": "Nov 8", "cost": 1140, "savings": 390},
+                {"date": "Nov 15", "cost": 1020, "savings": 460},
+                {"date": "Nov 22", "cost": 940, "savings": 520},
+                {"date": "Nov 30", "cost": 892, "savings": 610},
+            ],
+            "top_drivers": [
+                {"name": "GPT-4o", "pct": 42.7, "color": "from-violet-500 to-indigo-500"},
+                {"name": "Claude 3.5", "pct": 34.1, "color": "from-sky-400 to-cyan-500"},
+                {"name": "Gemini 1.5", "pct": 23.2, "color": "from-amber-400 to-orange-500"},
+            ],
+        }
+
+
+@app.put("/v1/cost-optimization")
+def update_cost_optimization(payload: CostStrategyUpdate):
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE cost_optimization_config SET use_cheaper_models=?, enable_intelligent_caching=?, optimize_routing_rules=?, set_usage_limits=? WHERE id=1",
+            (
+                1 if payload.use_cheaper_models else 0,
+                1 if payload.enable_intelligent_caching else 0,
+                1 if payload.optimize_routing_rules else 0,
+                1 if payload.set_usage_limits else 0,
+            ),
+        )
+        _log_audit(conn, "Update Cost Strategy", "admin", "/cost-optimization", "Success")
+    return {"ok": True}
+
+
+# ─── System Administration (Panel 33) ─────────────────────────────────────────
+@app.get("/v1/admin")
+def get_admin_info():
+    with get_db() as conn:
+        backups = [dict(r) for r in conn.execute("SELECT * FROM system_backups ORDER BY created_at DESC").fetchall()]
+        s = dict(conn.execute("SELECT environment FROM settings WHERE id = 1").fetchone())
+        return {
+            "system_info": {
+                "version": "v1.4.2",
+                "uptime": "12d 4h 32m",
+                "environment": s["environment"],
+                "database": "SQLite / PostgreSQL 16.2",
+                "cache": "Redis 7.4.0",
+            },
+            "resources": {
+                "cpu": 78,
+                "memory": 64,
+                "disk": 52,
+            },
+            "backups": backups,
+        }
+
+
+@app.post("/v1/admin/action/{action_name}")
+def run_admin_action(action_name: str):
+    with get_db() as conn:
+        if action_name == "clear-cache":
+            CACHE.clear()
+            _log_audit(conn, "Admin Clear Cache", "admin", "/admin/clear-cache", "Success")
+            return {"ok": True, "message": "Redis & inference caches cleared cleanly."}
+        if action_name == "create-backup":
+            bid = f"bk-{uuid.uuid4().hex[:5]}"
+            conn.execute(
+                "INSERT INTO system_backups VALUES (?, ?, ?, ?)",
+                (bid, f"inferenceos-snapshot-{bid}", random.randint(135, 165), now_audit_time()),
+            )
+            _log_audit(conn, "Create Backup", "admin", "/admin/backup", "Success")
+            return {"ok": True, "message": f"Backup snapshot {bid} created successfully."}
+        if action_name == "restart-services":
+            _log_audit(conn, "Restart Services", "admin", "/admin/restart", "Success")
+            return {"ok": True, "message": "Router workers & telemetry collectors gracefully reloaded."}
+        _log_audit(conn, "Run Health Check", "admin", "/admin/health-check", "Success")
+        return {"ok": True, "message": "All 6 core services & 4 AI providers passed health diagnostics."}
+
+
+# ─── AI Workflow Command Center (Image 2) ─────────────────────────────────────
+@app.get("/v1/command-center")
+def get_command_center(period: str = Query("This month")):
+    with get_db() as conn:
+        approvals = [dict(r) for r in conn.execute("SELECT * FROM command_approvals").fetchall()]
+        approved_cnt = sum(1 for a in approvals if a["status"] == "Approved")
+        rate = min(99, 92 + approved_cnt * 2)
+        return {
+            "kpis": {
+                "monthly_spend": "$48,320" if period == "This month" else "$141,850",
+                "spend_delta": "12.4% vs last month",
+                "workflow_health": "98.6%",
+                "health_delta": "2.1% vs last week",
+                "approval_rate": f"{rate}%",
+                "approval_delta": "3.4% vs last week",
+                "active_agents": 18,
+                "agents_delta": "2 vs last week",
+            },
+            "approvals": approvals,
+            "cost_pulse": [
+                {"date": "May 1", "spend": 1450},
+                {"date": "May 5", "spend": 1720},
+                {"date": "May 8", "spend": 1910},
+                {"date": "May 12", "spend": 2180},
+                {"date": "May 15", "spend": 1840},
+                {"date": "May 19", "spend": 2360},
+                {"date": "May 22", "spend": 2520},
+                {"date": "May 24", "spend": 2840},
+                {"date": "May 29", "spend": 2410},
+            ],
+            "agent_health": [
+                {"name": "Support Copilot", "meta": "v2.4.1 · 98.2%", "status": "Healthy", "spark": [94, 96, 95, 98, 97, 99, 98]},
+                {"name": "Doc Agent", "meta": "v1.8.3 · 97.1%", "status": "Healthy", "spark": [92, 95, 94, 96, 97, 96, 97]},
+                {"name": "Policy Agent", "meta": "v1.6.2 · 99.0%", "status": "Healthy", "spark": [97, 98, 99, 98, 99, 99, 99]},
+            ],
+            "alerts": [
+                {"id": "al1", "title": "High cost spike detected", "detail": "Invoice Agent · May 24, 2:14 PM", "tone": "amber"},
+                {"id": "al2", "title": "Fallback volume increased", "detail": "22% higher than usual", "tone": "sky"},
+            ],
+        }
+
+
+@app.put("/v1/command-center/approvals/{approval_id}")
+def update_command_approval(approval_id: str, payload: CommandApprovalUpdate):
+    with get_db() as conn:
+        conn.execute("UPDATE command_approvals SET status = ? WHERE id = ?", (payload.status, approval_id))
+        _log_audit(conn, "Workflow Approval", "sarah.chen", f"/command-center/approvals/{approval_id}", "Success")
+    return {"ok": True}

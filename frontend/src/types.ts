@@ -1,16 +1,22 @@
 export type PageId =
   | 'dashboard'
+  | 'command-center'
   | 'playground'
   | 'routing'
+  | 'workflow'
+  | 'tracing'
   | 'analytics'
   | 'benchmarking'
   | 'observability'
+  | 'semantic-cache'
+  | 'cost-optimization'
   | 'model-registry'
   | 'prompt-management'
   | 'ai-evaluation'
   | 'provider-health'
   | 'security'
   | 'audit-logs'
+  | 'admin'
   | 'settings'
   | 'docs';
 

@@ -229,6 +229,89 @@ def init_db():
         )
         """)
 
+        c.execute("""
+        CREATE TABLE IF NOT EXISTS workflows (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            description TEXT NOT NULL,
+            status TEXT NOT NULL,
+            auto_retry INTEGER NOT NULL,
+            fallback_enabled INTEGER NOT NULL,
+            cache_results INTEGER NOT NULL,
+            last_run TEXT NOT NULL,
+            success_rate REAL NOT NULL,
+            category TEXT NOT NULL
+        )
+        """)
+
+        c.execute("""
+        CREATE TABLE IF NOT EXISTS request_traces (
+            request_id TEXT PRIMARY KEY,
+            status TEXT NOT NULL,
+            latency_ms INTEGER NOT NULL,
+            latency_label TEXT NOT NULL,
+            model TEXT NOT NULL,
+            time_str TEXT NOT NULL,
+            steps_json TEXT NOT NULL
+        )
+        """)
+
+        c.execute("""
+        CREATE TABLE IF NOT EXISTS intelligent_rules (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            subtitle TEXT NOT NULL,
+            description TEXT NOT NULL,
+            status TEXT NOT NULL,
+            conditions_json TEXT NOT NULL,
+            prefer_models TEXT NOT NULL,
+            fallback_model TEXT NOT NULL,
+            insight TEXT NOT NULL
+        )
+        """)
+
+        c.execute("""
+        CREATE TABLE IF NOT EXISTS semantic_cache_config (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            enabled INTEGER NOT NULL,
+            auto_invalidation INTEGER NOT NULL,
+            ttl_hours INTEGER NOT NULL,
+            hit_rate REAL NOT NULL,
+            entries_label TEXT NOT NULL,
+            avg_lookup_ms REAL NOT NULL,
+            used_gb INTEGER NOT NULL
+        )
+        """)
+
+        c.execute("""
+        CREATE TABLE IF NOT EXISTS cost_optimization_config (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            use_cheaper_models INTEGER NOT NULL,
+            enable_intelligent_caching INTEGER NOT NULL,
+            optimize_routing_rules INTEGER NOT NULL,
+            set_usage_limits INTEGER NOT NULL
+        )
+        """)
+
+        c.execute("""
+        CREATE TABLE IF NOT EXISTS command_approvals (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            subtitle TEXT NOT NULL,
+            status TEXT NOT NULL,
+            reviewer TEXT NOT NULL
+        )
+        """)
+
+        c.execute("""
+        CREATE TABLE IF NOT EXISTS system_backups (
+            id TEXT PRIMARY KEY,
+            label TEXT NOT NULL,
+            size_mb INTEGER NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """)
+
         seed_if_empty(conn)
 
 
@@ -409,3 +492,56 @@ def seed_if_empty(conn: sqlite3.Connection, force: bool = False):
             "INSERT INTO evaluations (task, results_json, created_at) VALUES (?, ?, ?)",
             ("Summarization", json.dumps(results), "2025-11-30 14:10")
         )
+
+    if c.execute("SELECT COUNT(*) FROM workflows").fetchone()[0] == 0:
+        wfs = [
+            ("wf1", "Summarization Pipeline", "Intelligent summarization using the best model for content type.", "Active", 1, 1, 1, "2 min ago", 99.2, "My Workflows"),
+            ("wf2", "Multi-Model Compare", "Fan out prompts simultaneously across GPT-4o, Claude 3.5, and Gemini 1.5.", "Active", 1, 1, 0, "14 min ago", 98.7, "My Workflows"),
+            ("wf3", "Fallback Handler", "Automatic circuit-breaker routing when primary provider latency spikes.", "Active", 1, 1, 1, "28 min ago", 99.6, "My Workflows"),
+            ("wf4", "Cost Optimized Flow", "Route low-complexity queries to cost-efficient models with semantic cache.", "Active", 1, 0, 1, "1 hr ago", 99.1, "Templates"),
+        ]
+        c.executemany("INSERT INTO workflows VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", wfs)
+
+    if c.execute("SELECT COUNT(*) FROM request_traces").fetchone()[0] == 0:
+        def _steps(req_model: str, hit: bool):
+            return json.dumps([
+                {"step": "Request Received", "time": "11:42:16.234", "tone": "sky"},
+                {"step": "Auth Validated", "time": "11:42:16.287", "tone": "sky"},
+                {"step": f"Cache Lookup {'(HIT)' if hit else '(MISS)'}", "time": "11:42:16.320", "tone": "emerald" if hit else "amber"},
+                {"step": f"Model Routing → {req_model}", "time": "11:42:16.342", "tone": "violet"},
+                {"step": "Response Sent", "time": "11:42:17.090", "tone": "emerald"},
+            ])
+        traces = [
+            ("req_78492f", "Success", 856, "856ms", "GPT-4o", "11:42:17", _steps("GPT-4o", True)),
+            ("req_78492e", "Success", 1200, "1.2s", "Claude 3.5", "11:41:59", _steps("Claude 3.5", False)),
+            ("req_78492d", "Failed", 3500, "3.5s", "Gemini 1.5", "11:41:32", _steps("Gemini 1.5", False)),
+            ("req_78492c", "Success", 723, "723ms", "GPT-4o", "11:40:21", _steps("GPT-4o", True)),
+            ("req_78492b", "Success", 678, "678ms", "Claude 3.5", "11:39:53", _steps("Claude 3.5", True)),
+        ]
+        c.executemany("INSERT INTO request_traces VALUES (?, ?, ?, ?, ?, ?, ?)", traces)
+
+    if c.execute("SELECT COUNT(*) FROM intelligent_rules").fetchone()[0] == 0:
+        rules = [
+            ("ir1", "Cost-Optimized", "Active", "Route requests to the most cost-effective model while maintaining quality.", "Active", json.dumps(["cost_sensitive", "simple_task", "low_latency_ok"]), "GPT-3.5, Claude Haiku", "Gemini Flash", "This policy can reduce costs by ~35% for simple queries."),
+            ("ir2", "Latency-Optimized", "Active", "Select lowest TTFT endpoint across regional inference clusters.", "Active", json.dumps(["realtime_stream", "ttft_lt_400ms"]), "Gemini 1.5 Pro, GPT-4o-mini", "Mistral Large", "Cuts P95 response time by 28% during peak traffic."),
+            ("ir3", "Balanced", "Active", "Weighted trade-off between accuracy benchmark score and token cost.", "Active", json.dumps(["general_chat", "auto_fallback"]), "GPT-4o, Claude 3.5 Sonnet", "Gemini 1.5 Pro", "Maintains 95%+ evaluation score at 22% lower cost."),
+            ("ir4", "Task-Based", "Active", "Inspect prompt intent and dispatch code, SQL, and summarization to specialists.", "Active", json.dumps(["code_generation", "rag_synthesis"]), "Claude 3.5 Sonnet, GPT-4o", "Mistral Large", "Improves code accuracy by +6.4% vs single-model routing."),
+        ]
+        c.executemany("INSERT INTO intelligent_rules VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", rules)
+
+    if c.execute("SELECT COUNT(*) FROM semantic_cache_config").fetchone()[0] == 0:
+        c.execute("INSERT INTO semantic_cache_config VALUES (1, 1, 1, 24, 92.5, '2.4M', 8.3, 342)")
+
+    if c.execute("SELECT COUNT(*) FROM cost_optimization_config").fetchone()[0] == 0:
+        c.execute("INSERT INTO cost_optimization_config VALUES (1, 1, 1, 1, 1)")
+
+    if c.execute("SELECT COUNT(*) FROM command_approvals").fetchone()[0] == 0:
+        approvals = [
+            ("ap1", "Contract Review", "Vendor Agreement · $120,000", "Needs review", "SC"),
+            ("ap2", "Invoice Agent", "INV-8732 · $8,430.50", "Approved", "JL"),
+            ("ap3", "Support Copilot", "Policy Update · v2.4", "Escalated", "AS"),
+        ]
+        c.executemany("INSERT INTO command_approvals VALUES (?, ?, ?, ?, ?)", approvals)
+
+    if c.execute("SELECT COUNT(*) FROM system_backups").fetchone()[0] == 0:
+        c.execute("INSERT INTO system_backups VALUES (?, ?, ?, ?)", ("bk1", "inferenceos-prod-snapshot-01", 142, "2025-11-30 03:00"))

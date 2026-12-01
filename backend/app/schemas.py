@@ -149,3 +149,40 @@ class SupportTicketCreate(BaseModel):
 class AgentApprovalUpdate(BaseModel):
     approved_by: str
     risk_tier: str
+
+
+class WorkflowCreate(BaseModel):
+    name: str
+    description: str
+    category: str = "My Workflows"
+
+
+class WorkflowUpdate(BaseModel):
+    auto_retry: Optional[bool] = None
+    fallback_enabled: Optional[bool] = None
+    cache_results: Optional[bool] = None
+
+
+class IntelligentRuleCreate(BaseModel):
+    name: str
+    description: str
+    conditions: List[str] = Field(default_factory=lambda: ["cost_sensitive"])
+    prefer_models: str = "GPT-3.5, Claude Haiku"
+    fallback_model: str = "Gemini Flash"
+
+
+class SemanticCacheUpdate(BaseModel):
+    enabled: Optional[bool] = None
+    auto_invalidation: Optional[bool] = None
+    ttl_hours: Optional[int] = None
+
+
+class CostStrategyUpdate(BaseModel):
+    use_cheaper_models: bool
+    enable_intelligent_caching: bool
+    optimize_routing_rules: bool
+    set_usage_limits: bool
+
+
+class CommandApprovalUpdate(BaseModel):
+    status: str

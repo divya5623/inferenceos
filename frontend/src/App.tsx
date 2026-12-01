@@ -1,10 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Info, XCircle } from 'lucide-react';
 import { Layout } from './components/Layout';
+import { AdminPage } from './pages/AdminPage';
 import { AIEvaluationPage } from './pages/AIEvaluationPage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
 import { AuditLogsPage } from './pages/AuditLogsPage';
 import { BenchmarkingPage } from './pages/BenchmarkingPage';
+import { CommandCenterPage } from './pages/CommandCenterPage';
+import { CostOptimizationPage } from './pages/CostOptimizationPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { DocsPage } from './pages/DocsPage';
 import { ModelRegistryPage } from './pages/ModelRegistryPage';
@@ -14,7 +17,10 @@ import { PromptManagementPage } from './pages/PromptManagementPage';
 import { ProviderHealthPage } from './pages/ProviderHealthPage';
 import { RoutingPage } from './pages/RoutingPage';
 import { SecurityPage } from './pages/SecurityPage';
+import { SemanticCachePage } from './pages/SemanticCachePage';
 import { SettingsPage } from './pages/SettingsPage';
+import { TracingPage } from './pages/TracingPage';
+import { WorkflowPage } from './pages/WorkflowPage';
 import { DocsTab, PageId, SettingsTab, ToastMessage } from './types';
 
 export default function App() {
@@ -66,13 +72,18 @@ export default function App() {
         onToggleTheme={(next) => setTheme(next)}
       >
         {activePage === 'dashboard' && <DashboardPage onNavigate={navigate} />}
+        {activePage === 'command-center' && <CommandCenterPage onNavigate={navigate} onNotify={notify} />}
         {activePage === 'playground' && (
           <PlaygroundPage initialPrompt={playgroundPrompt} onNotify={notify} />
         )}
         {activePage === 'routing' && <RoutingPage onNotify={notify} />}
+        {activePage === 'workflow' && <WorkflowPage onNavigate={navigate} onNotify={notify} />}
+        {activePage === 'tracing' && <TracingPage onNotify={notify} />}
         {activePage === 'analytics' && <AnalyticsPage />}
         {activePage === 'benchmarking' && <BenchmarkingPage onNotify={notify} />}
         {activePage === 'observability' && <ObservabilityPage />}
+        {activePage === 'semantic-cache' && <SemanticCachePage onNotify={notify} />}
+        {activePage === 'cost-optimization' && <CostOptimizationPage onNotify={notify} />}
         {activePage === 'model-registry' && <ModelRegistryPage onNotify={notify} />}
         {activePage === 'prompt-management' && (
           <PromptManagementPage
@@ -88,6 +99,7 @@ export default function App() {
         {activePage === 'provider-health' && <ProviderHealthPage onNavigate={navigate} />}
         {activePage === 'security' && <SecurityPage onNavigate={navigate} onNotify={notify} />}
         {activePage === 'audit-logs' && <AuditLogsPage onNotify={notify} />}
+        {activePage === 'admin' && <AdminPage onNotify={notify} />}
         {activePage === 'settings' && (
           <SettingsPage
             activeTab={settingsTab}
